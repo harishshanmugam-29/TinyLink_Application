@@ -1,0 +1,67 @@
+<h1>Create Short Link</h1>
+<form id="linkForm">
+  <input type="text" name="targeturl" placeholder="Enter long URL" required />
+  <input type="text" name="shortcode" placeholder="Custom code (optional)" />
+  <button type="submit">Create</button>
+</form>
+
+<h1>Your Links</h1>
+<table class="links-table">
+  <thead>
+    <tr>
+      <th>ID</th><th>Shortcode</th><th>Target URL</th><th>Clicks</th>
+      <th>Created</th><th>Last Clicked</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="linksBody">
+    {{#each links}}
+    <tr data-id="{{this.id}}">
+      <td>{{this.id}}</td>
+      <td><a href="/{{this.shortcode}}">{{this.shortcode}}</a></td>
+      <td><a href="{{this.targeturl}}" target="_blank">{{this.targeturl}}</a></td>
+      <td>{{this.clicks}}</td>
+      <td>{{this.created_at}}</td>
+      <td>{{this.last_clicked}}</td>
+      <td><button class="deleteBtn">Delete</button></td>
+    </tr>
+    {{/each}}
+  </tbody>
+</table>
+
+<script>
+const form = document.getElementById("linkForm");
+const tbody = document.getElementById("linksBody");
+
+// Create link
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = { targeturl: form.targeturl.value, shortcode: form.shortcode.value || undefined };
+  const res = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  const result = await res.json();
+  if (!res.ok) return alert(result.error || "Error");
+  const row = document.createElement("tr");
+  row.setAttribute("data-id", result.id);
+  row.innerHTML = `
+    <td>${result.id}</td>
+    <td><a href="/${result.shortcode}">${result.shortcode}</a></td>
+    <td><a href="${result.targeturl}" target="_blank">${result.targeturl}</a></td>
+    <td>${result.clicks}</td>
+    <td>${new Date(result.created_at).toLocaleString()}</td>
+    <td>${result.last_clicked ? new Date(result.last_clicked).toLocaleString() : ""}</td>
+    <td><button class="deleteBtn">Delete</button></td>
+  `;
+  tbody.prepend(row);
+  form.reset();
+});
+
+// Delete link
+tbody.addEventListener("click", async e => {
+  if (!e.target.classList.contains("deleteBtn")) return;
+  const row = e.target.closest("tr"), id = row.dataset.id;
+  if (!confirm("Delete this link?")) return;
+  const res = await fetch(`/api/links/${id}`, { method: "DELETE" });
+  const result = await res.json();
+  if (!res.ok) return alert(result.error || "Failed");
+  row.remove();
+});
+</script>
